@@ -312,6 +312,7 @@ class TCGStockEditor {
             }
             this.ensureMetafieldColumn();
             newRow[this.metafieldColumn] = finishName;
+            this._applyFinishToSeo(newRow, originalRow, finishName);
         }
 
         const key = `${newRow["Handle"]}|${newRow["Variant SKU"]}`;
@@ -352,6 +353,57 @@ class TCGStockEditor {
             finalQty,
             skuConflict
         };
+    }
+
+    // Finish'i (Reverse Holo vb.) SEO başlığına, SEO açıklamasına ve ürün açıklamasına da işler.
+    // Böylece aynı kartın farklı finish'leri Google'da aynı başlıkla görünmez.
+    // Sütunlar yoksa (eski kart havuzu CSV'leri) hiçbir şey yapmaz; tekrar çağrılırsa ikinci kez eklemez.
+    _applyFinishToSeo(row, originalRow, finishName) {
+        const SEO_TITLE_MAX = 70, SEO_DESC_MAX = 160;
+        const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        // Kart kodu = havuzdaki SKU'nun dil eki olmadan hali: "MEG-001-EN" -> "MEG-001"
+        const cardCode = String(originalRow["Variant SKU"] || "").replace(/-[A-Za-z]{2}$/, "");
+
+        let title = row["SEO Title"];
+        if (title && !title.includes(finishName)) {
+            if (cardCode && title.includes(`${cardCode} `)) {
+                title = title.replace(`${cardCode} `, `${cardCode} ${finishName} `);
+            } else {
+                const bar = title.lastIndexOf(" | ");
+                title = bar >= 0 ? `${title.slice(0, bar)} ${finishName}${title.slice(bar)}` : `${title} ${finishName}`;
+            }
+            // Sığmıyorsa sondaki " | Mağaza adı" kısmını çıkar
+            if (title.length > SEO_TITLE_MAX) title = title.replace(/ \| [^|]+$/, "");
+            row["SEO Title"] = title;
+        }
+
+        let desc = row["SEO Description"];
+        if (desc && !desc.includes(finishName)) {
+            const marker = cardCode ? `(${cardCode})` : "";
+            desc = marker && desc.includes(marker)
+                ? desc.replace(marker, `${marker} ${finishName}`)
+                : `${finishName}. ${desc}`;
+            // 160 karakteri aşarsa sondaki cümleleri bırak
+            while (desc.length > SEO_DESC_MAX) {
+                const cut = desc.lastIndexOf(". ", desc.length - 2);
+                if (cut <= 0) break;
+                desc = desc.slice(0, cut + 1);
+            }
+            row["SEO Description"] = desc;
+        }
+
+        let body = row["Body (HTML)"];
+        if (body && body.includes("<ul>") && !body.includes(`<strong>Baskı:</strong> ${esc(finishName)}`)) {
+            const li = `<li><strong>Baskı:</strong> ${esc(finishName)}</li>`;
+            body = /<li><strong>Baskı:<\/strong>[^<]*<\/li>/.test(body)
+                ? body.replace(/<li><strong>Baskı:<\/strong>[^<]*<\/li>/, li)
+                : body.replace(/(<li><strong>(?:Renk|Tür|Nitelik|Domain|Dil):)/, `${li}$1`);
+            // Giriş cümlesi: "... setinden İngilizce tekil kart." -> "... setinden, Reverse Holo baskılı İngilizce tekil kart."
+            if (!/setinden, [^<]* baskılı/.test(body)) {
+                body = body.replace(" setinden ", ` setinden, ${esc(finishName)} baskılı `);
+            }
+            row["Body (HTML)"] = body;
+        }
     }
 
     _appliedFinish(finishName) {
