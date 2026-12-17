@@ -29,12 +29,15 @@ A modular, lightweight, browser-based Shopify CSV editor and stock modifier desi
 3. **Search & Select:** Find cards by number, `Variant SKU` or `Title`.
 4. **Finish & Stock Configuration:**
    - **Games with finishes (`hasFinishes: true`):** Select a finish (e.g. *Holo*, *Reverse Holo*, *Pokeball*). Updating stock adds the finish to the title, a short code to the SKU (`MEG-128-EN-REV`), a long suffix to the handle (`...-reverse-holo`) and fills the `custom.yuzey` metafield.
+   - **One Piece:** *Normal* leaves the card as in the pool. *Alternate Art* / *Full Art* produce one uniform format: `One Piece - Jinbe (OP07-045) (SR) [EN] (Alternate Art)`, SKU `OP07-045-EN-AA` / `-FA`, handle `...-alternate-art`. The `custom.yuzey` metafield is not filled for One Piece (`finishMetafield: false`). Parallel cards are entered this way; card names in the pool should not contain `(Parallel)`.
    - **Games without finishes (`hasFinishes: false`):** The finish selector is hidden and only the inventory quantity is updated.
 5. **Export Clean CSV:** Download a Shopify-compatible CSV containing only the entered cards, named `<game>_stock_entries_YYYYMMDD-HHmm.csv`.
 
 ### Importing into Shopify
 
 Shopify identifies products by **Handle**, not by SKU. When importing, tick *"Overwrite existing products that have the same handle"*. Try a file with one or two cards first. Do not change the handles of live products, since matching depends on them.
+
+The tool matches entries to store products by handle first. If the handle is not in the store but the SKU belongs to exactly one store product, that product is used (its handle and rows are kept, only the stock changes). So a changed handle format in the card pool does not create duplicate products.
 
 ### Safety warnings
 

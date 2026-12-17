@@ -74,7 +74,7 @@ class TCGStockEditor {
 
         this.headers = parsed[0].map(h => h.trim());
 
-        if (this.config.hasFinishes) this.ensureMetafieldColumn();
+        if (this._usesFinishMetafield()) this.ensureMetafieldColumn();
 
         for (let i = 1; i < parsed.length; i++) {
             const values = parsed[i];
@@ -86,6 +86,11 @@ class TCGStockEditor {
         }
     }
 
+    // custom.yuzey metafield'ı yalnızca finishMetafield: false denmemiş oyunlarda doldurulur (şimdilik sadece Pokémon kullanıyor)
+    _usesFinishMetafield() {
+        return !!(this.config && this.config.hasFinishes && this.config.finishMetafield !== false);
+    }
+
     ensureMetafieldColumn() {
         if (!this.headers.includes(this.metafieldColumn)) {
             this.headers.push(this.metafieldColumn);
@@ -95,7 +100,7 @@ class TCGStockEditor {
     // Oyun değiştiğinde çağrılır; yuzey sütunu gerektiğinde eklenir (CSV yüklendikten sonra oyun değişse bile kaybolmaz)
     setConfig(config) {
         this.config = config;
-        if (config.hasFinishes) this.ensureMetafieldColumn();
+        if (this._usesFinishMetafield()) this.ensureMetafieldColumn();
     }
 
     // CSV'deki "tcg:<slug>" etiketinden oyunu bulur (Python'un ürettiği etiket). Bulamazsa null.
@@ -131,7 +136,8 @@ class TCGStockEditor {
      * Shopify ürünleri HANDLE'a göre eşler, bu yüzden eşleştirme handle iledir (SKU ile değil).
      * Handle mağazada varsa o ürünün satırları (görsel satırları dahil) AYNEN çıktıya geçer, yalnızca stok adedi
      * değişir: yeni adet = mağazadaki adet + girilen adet. Başlık, fiyat, durum, etiket, metafield vb. mağazadaki gibi kalır.
-     * Handle yoksa ürün yeni sayılır (json_to_csv satırı, draft).
+     * Handle yoksa ama SKU mağazada tek bir üründe varsa o ürün kullanılır (havuzdaki handle biçimi değişmiş olabilir).
+     * İkisi de yoksa ürün yeni sayılır (json_to_csv satırı, draft).
      *
      * Dönüş: { count, qtyColumn, duplicateSkus } (kaç ürün okundu, stok sütunu, birden çok üründe geçen SKU'lar)
      */
@@ -310,14 +316,30 @@ class TCGStockEditor {
             if (newRow["Variant SKU"] && !newRow["Variant SKU"].toUpperCase().endsWith(`-${finishCode}`)) {
                 newRow["Variant SKU"] = `${newRow["Variant SKU"]}-${finishCode}`;
             }
-            this.ensureMetafieldColumn();
-            newRow[this.metafieldColumn] = finishName;
+            if (this._usesFinishMetafield()) {
+                this.ensureMetafieldColumn();
+                newRow[this.metafieldColumn] = finishName;
+            }
             this._applyFinishToSeo(newRow, originalRow, finishName);
         }
 
-        const key = `${newRow["Handle"]}|${newRow["Variant SKU"]}`;
         const handleKey = (newRow["Handle"] || "").trim().toLowerCase();
-        const rec = this.existing ? this.existing.byHandle.get(handleKey) : null;
+        let rec = this.existing ? this.existing.byHandle.get(handleKey) : null;
+
+        // Handle mağazada yoksa SKU ile dene: SKU mağazada TEK bir üründe varsa o ürün sayılır.
+        // Böylece havuzdaki handle biçimi değişse de (ör. isimden "-op15-008" eki kalkınca) mağazadaki eski
+        // ürün bulunur, çift ürün oluşmaz; çıktıya mağazadaki handle ve satırlar geçer.
+        let matchedBySku = null;
+        if (!rec && this.existing) {
+            const hit = this.existing.skuToHandles.get((newRow["Variant SKU"] || "").trim().toLowerCase());
+            if (hit && hit.handles.size === 1) {
+                rec = this.existing.byHandle.get(Array.from(hit.handles)[0]) || null;
+                if (rec) matchedBySku = rec.handle;
+            }
+        }
+
+        // Anahtar mağazadaki handle'a göre: aynı ürüne iki ayrı giriş düşmesin (son giriş geçerli)
+        const key = `${rec ? rec.handle : newRow["Handle"]}|${newRow["Variant SKU"]}`;
 
         let rows, representative, previousQty = 0, finalQty, skuConflict = null;
 
@@ -351,7 +373,8 @@ class TCGStockEditor {
             existsInStore: !!rec,
             previousQty,
             finalQty,
-            skuConflict
+            skuConflict,
+            matchedBySku
         };
     }
 
@@ -407,7 +430,9 @@ class TCGStockEditor {
     }
 
     _appliedFinish(finishName) {
-        return (this.config.hasFinishes && finishName) ? finishName : "";
+        // config.noFinish (ör. One Piece'te "Normal") seçilirse satır havuzdaki gibi kalır
+        if (!this.config.hasFinishes || !finishName || finishName === this.config.noFinish) return "";
+        return finishName;
     }
 
     /**
@@ -437,6 +462,7 @@ class TCGStockEditor {
             addedStock: addQty,
             newStock: built.finalQty,
             skuConflict: built.skuConflict,
+            matchedBySku: built.matchedBySku,
             replacedEarlierEntry: replaced
         };
         return true;
@@ -454,6 +480,7 @@ class TCGStockEditor {
             existsInStore: built.existsInStore,
             previousStock: built.previousQty,
             skuConflict: built.skuConflict,
+            matchedBySku: built.matchedBySku,
             enteredThisSession: entered ? entered.addQty : 0
         };
     }
@@ -481,7 +508,8 @@ class TCGStockEditor {
             previousStock: built.previousQty,
             newStock: built.finalQty,
             existsInStore: built.existsInStore,
-            skuConflict: built.skuConflict
+            skuConflict: built.skuConflict,
+            matchedBySku: built.matchedBySku
         }));
     }
 

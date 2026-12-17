@@ -400,6 +400,7 @@
                 if (editor.hasExistingInventory()) line += d.existsInStore ? `  ·  Mağazada: ${d.previousStock}` : `  ·  Mağazada yok`;
                 if (d.enteredThisSession > 0) line += `  ·  Bu oturumda: +${d.enteredThisSession}`;
                 if (d.skuConflict) line += `  ·  ⚠ SKU başka üründe var`;
+                if (d.matchedBySku) line += `  ·  SKU ile eşleşti`;
                 s.textContent = line;
                 info.appendChild(t);
                 info.appendChild(s);
@@ -441,6 +442,7 @@
             if (editor.hasExistingInventory()) line += d.existsInStore ? `  ·  Mağazada: ${d.previousStock}` : `  ·  Mağazada yok (yeni ürün)`;
             if (d.enteredThisSession > 0) line += `  ·  Bu oturumda: +${d.enteredThisSession}`;
             if (d.skuConflict) line += `  ·  ⚠ SKU başka üründe var`;
+            if (d.matchedBySku) line += `  ·  SKU ile eşleşti`;
             previewSku.innerText = line;
         }
 
@@ -493,6 +495,7 @@
             let msg = `✓ ${u.sku}: +${u.addedStock}`;
             if (editor.hasExistingInventory()) msg += `  (mağazada ${u.previousStock} → ${u.newStock})`;
             if (u.replacedEarlierEntry) msg += "  · bu karttaki önceki giriş güncellendi";
+            if (u.matchedBySku) msg += `  · mağazadaki ürüne SKU ile eklendi (${u.matchedBySku})`;
             if (u.skuConflict) {
                 msg += `  ⚠ Bu SKU mağazada başka bir üründe de var (${u.skuConflict}); yeni ürün olarak eklenecek.`;
                 setStatus(msg, 'warn');

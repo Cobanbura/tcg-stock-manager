@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-17
+### Added
+- One Piece finishes: *Normal* (no suffix), *Alternate Art* (`AA`), *Full Art* (`FA`) with a single title format:
+  `One Piece - <Name> (<Code>) (<Rarity>) [<Lang>] (Alternate Art)`. `noFinish` config option for a finish that changes nothing.
+- `finishMetafield: false` config option: the finish is not written to `custom.yuzey` (used by One Piece; the metafield
+  is Pokémon-only for now).
+
+### Changed
+- Store matching falls back to the SKU: when the handle is not in the store export but the SKU belongs to exactly
+  one store product, stock is added to that product (shown as "SKU ile eşleşti"). Prevents duplicates when the card
+  pool's handle format changes (e.g. `optcg-op15-008-krieg-op15-008-en` -> `optcg-op15-008-krieg-en`).
+
 ## 2026-11-10
 ### Added
 - Optional Shopify product export input: stock is added to products that already exist (matched by handle) instead
