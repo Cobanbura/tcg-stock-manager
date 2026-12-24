@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24
+### Fixed
+- Loading the store export (or switching the game) after entering stock no longer leaves entries under outdated keys.
+  Before, such an entry could not be deleted, and entering the same card again exported the product twice. If two
+  entries turn out to be the same store product, the last one counts and the UI lists the ignored one.
+
 ## 2026-12-17
 ### Added
 - One Piece finishes: *Normal* (no suffix), *Alternate Art* (`AA`), *Full Art* (`FA`) with a single title format:

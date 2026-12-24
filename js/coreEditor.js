@@ -101,6 +101,7 @@ class TCGStockEditor {
     setConfig(config) {
         this.config = config;
         if (this._usesFinishMetafield()) this.ensureMetafieldColumn();
+        this._rekeyEntries(); // finish kodları oyuna göre değişir, SKU'lu anahtarlar da
     }
 
     // CSV'deki "tcg:<slug>" etiketinden oyunu bulur (Python'un ürettiği etiket). Bulamazsa null.
@@ -139,11 +140,12 @@ class TCGStockEditor {
      * Handle yoksa ama SKU mağazada tek bir üründe varsa o ürün kullanılır (havuzdaki handle biçimi değişmiş olabilir).
      * İkisi de yoksa ürün yeni sayılır (json_to_csv satırı, draft).
      *
-     * Dönüş: { count, qtyColumn, duplicateSkus } (kaç ürün okundu, stok sütunu, birden çok üründe geçen SKU'lar)
+     * Dönüş: { count, qtyColumn, duplicateSkus, replacedEntries } (kaç ürün okundu, stok sütunu, birden çok üründe
+     * geçen SKU'lar, aynı mağaza ürününe düştüğü için yerini sonraki girişe bırakan girişler)
      */
     loadExistingInventory(csvText) {
         const parsed = this.parseCSVText(csvText);
-        if (parsed.length < 2) return { count: 0, qtyColumn: null, duplicateSkus: [] };
+        if (parsed.length < 2) return { count: 0, qtyColumn: null, duplicateSkus: [], replacedEntries: [] };
 
         const headers = parsed[0].map(h => h.trim());
         if (!headers.includes("Handle")) {
@@ -194,7 +196,8 @@ class TCGStockEditor {
         }
 
         this.existing = { headers, qtyColName, byHandle, skuToHandles }; // hata olursa eski veri bozulmaz
-        return { count: byHandle.size, qtyColumn: qtyColName, duplicateSkus };
+        const replacedEntries = this._rekeyEntries();
+        return { count: byHandle.size, qtyColumn: qtyColName, duplicateSkus, replacedEntries };
     }
 
     // Bu CSV'deki kaç ürünün mağazada zaten olduğunu sayar (yanlış dosya seçildiyse fark edilsin diye)
@@ -483,6 +486,21 @@ class TCGStockEditor {
             matchedBySku: built.matchedBySku,
             enteredThisSession: entered ? entered.addQty : 0
         };
+    }
+
+    // Anahtar mağazadaki handle'a (ve oyunun finish koduna) bağlıdır; bunlar girişlerden sonra değişirse kayıtlı
+    // anahtarlar eskir: giriş silinemez, aynı kart ikinci kez eklenir. Bu yüzden anahtarlar yeniden hesaplanır.
+    // İki giriş aynı ürüne düşerse son giriş geçerlidir; yerini bırakanlar [{ sku, addQty }] olarak döner.
+    _rekeyEntries() {
+        const rekeyed = new Map();
+        const replaced = [];
+        for (const { entry, built } of this._buildAll()) {
+            const earlier = rekeyed.get(built.key);
+            if (earlier) replaced.push({ sku: built.row["Variant SKU"], addQty: earlier.addQty });
+            rekeyed.set(built.key, entry);
+        }
+        this.entries = rekeyed;
+        return replaced;
     }
 
     removeEntry(key) {

@@ -326,6 +326,11 @@
                     msg += ` ⚠ Mağazada birden fazla üründe geçen SKU var: ${shown}. Shopify'da düzeltmeniz önerilir.`;
                     cls = 'text-xs text-amber-400';
                 }
+                if (info.replacedEntries.length) {
+                    const shown = info.replacedEntries.map(r => `${r.sku} (+${r.addQty})`).join(', ');
+                    msg += ` ⚠ Aynı mağaza ürününe birden fazla giriş düştü, son giriş geçerli sayıldı. Yok sayılan: ${shown}.`;
+                    cls = 'text-xs text-amber-400';
+                }
                 existingStatus.textContent = msg;
                 existingStatus.className = cls;
                 refreshEntries();
