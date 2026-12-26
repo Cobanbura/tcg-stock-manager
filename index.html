@@ -95,11 +95,16 @@
 
 </div>
 
-<script src="./js/configs/pokemonConfig.js"></script>
-<script src="./js/configs/onePieceConfig.js"></script>
-<script src="./js/configs/riftboundConfig.js"></script>
-<script src="./js/configs/yugiohConfig.js"></script>
-<script src="./js/coreEditor.js"></script>
+<script>
+    // Tarayıcı eski config'i önbellekten kullanmasın: dosyalar her açılışta yeni adresle (?v=zaman) yüklenir.
+    [
+        "configs/pokemonConfig.js",
+        "configs/onePieceConfig.js",
+        "configs/riftboundConfig.js",
+        "configs/yugiohConfig.js",
+        "coreEditor.js"
+    ].forEach(f => document.write(`<script src="./js/${f}?v=${Date.now()}"><\/script>`));
+</script>
 
 <script>
     const GAME_CONFIGS = {
